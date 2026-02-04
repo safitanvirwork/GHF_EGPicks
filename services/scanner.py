@@ -58,10 +58,6 @@ class StockScanner:
             prev_open = prev_bar['open']
             prev_dollar_volume = prev_volume * prev_close
             
-            # Check if histogram was positive (close > open) - buying pressure
-            if prev_close <= prev_open:
-                return None  # Skip stocks with negative/flat candles on high volume day
-            
             # Calculate HISTORICAL market cap for previous day
             prev_market_cap = shares_outstanding * prev_close
             
@@ -95,6 +91,16 @@ class StockScanner:
             if price_change_pct >= 15.0:
                 return None
             
+            # Get MACD indicator for CURRENT day
+            macd_data = self.client.get_macd(ticker, date)
+            
+            if not macd_data or macd_data.get('histogram') is None:
+                return None  # Skip if MACD data unavailable
+            
+            # Check if MACD histogram is positive (green bars only)
+            if macd_data['histogram'] <= 0:
+                return None  # Skip stocks with negative/flat histogram
+            
             # Calculate intraday change for reporting
             intraday_change_pct = abs((curr_close - curr_open) / curr_open) * 100
             
@@ -122,7 +128,11 @@ class StockScanner:
                 'volume_drop_pct': ((prev_volume - curr_volume) / prev_volume) * 100,
                 'price_change_pct': price_change_pct,  # Day-over-day (used for filtering)
                 'intraday_change_pct': intraday_change_pct,  # Intraday (for reference)
-                'price_change': curr_close - prev_close
+                'price_change': curr_close - prev_close,
+                # MACD indicator data
+                'macd_histogram': macd_data['histogram'],
+                'macd_line': macd_data['macd'],
+                'macd_signal': macd_data['signal']
             }
             
         except Exception as e:
@@ -155,9 +165,9 @@ class StockScanner:
         print(f"⚡ Using {max_workers} concurrent threads for faster processing")
         print(f"\n🔍 Criteria:")
         print(f"   1. {previous_date}: Volume × Price > Market Cap")
-        print(f"   2. {previous_date}: Positive candle (close > open) - buying pressure")
-        print(f"   3. {date}: Volume < {previous_date} volume")
-        print(f"   4. {date}: Price change from {previous_date} < 15%")
+        print(f"   2. {date}: Volume < {previous_date} volume")
+        print(f"   3. {date}: Price change from {previous_date} < 15%")
+        print(f"   4. {date}: MACD histogram > 0 (green bars only)")
         
         results = []
         processed = 0

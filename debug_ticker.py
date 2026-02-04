@@ -55,17 +55,6 @@ def debug_ticker(ticker, date):
         print(f"   Close: ${prev_close:.2f}")
         print(f"   Volume: {prev_volume:,}")
         
-        # Check if candle was positive (buying pressure)
-        print(f"\n   📊 Candle Check (Histogram):")
-        candle_change = prev_close - prev_open
-        candle_pct = (candle_change / prev_open) * 100
-        if prev_close > prev_open:
-            print(f"   Candle: Green/Positive ({candle_pct:+.2f}%)")
-            print(f"   ✅ PASS: Close > Open (buying pressure)")
-        else:
-            print(f"   Candle: Red/Negative ({candle_pct:+.2f}%)")
-            print(f"   ❌ FAIL: Close <= Open (selling pressure)")
-        
         # Calculate HISTORICAL market cap
         historical_market_cap = shares_outstanding * prev_close
         print(f"\n   📈 Historical Market Cap (D-1): ${historical_market_cap:,.0f}")
@@ -144,6 +133,23 @@ def debug_ticker(ticker, date):
         print(f"\n📊 Intraday Change (for reference):")
         print(f"   Open to Close: {intraday_change_pct:.2f}%")
         
+        # Get MACD indicator for current day
+        print(f"\n📉 MACD Indicator ({date}):")
+        macd_data = client.get_macd(ticker, date)
+        if macd_data:
+            print(f"   MACD Line: {macd_data['macd']:.4f}")
+            print(f"   Signal Line: {macd_data['signal']:.4f}")
+            print(f"   Histogram: {macd_data['histogram']:.4f}")
+            
+            if macd_data['histogram'] > 0:
+                print(f"   Histogram Color: Green/Positive (Bullish)")
+                print(f"   ✅ PASS: Histogram > 0")
+            else:
+                print(f"   Histogram Color: Red/Negative (Bearish)")
+                print(f"   ❌ FAIL: Histogram <= 0")
+        else:
+            print(f"   ❌ FAIL: Could not fetch MACD data")
+        
     else:
         print(f"   ❌ FAIL: Could not fetch bar data for {date}")
         return
@@ -163,10 +169,6 @@ def debug_ticker(ticker, date):
         print(f"❌ Historical market cap (D-1) out of range: ${historical_market_cap:,.0f}")
         all_pass = False
     
-    if prev_close <= prev_open:
-        print(f"❌ Previous day candle NOT positive (close <= open)")
-        all_pass = False
-    
     if prev_dollar_volume <= historical_market_cap:
         print("❌ Previous day volume × price NOT > historical market cap")
         all_pass = False
@@ -180,6 +182,15 @@ def debug_ticker(ticker, date):
         if price_change_pct >= 15.0:
             print(f"❌ Price change from D-1 to D >= 15% ({price_change_pct:.2f}%)")
             all_pass = False
+    
+    # Check MACD histogram
+    macd_data = client.get_macd(ticker, date)
+    if not macd_data:
+        print("❌ MACD data unavailable")
+        all_pass = False
+    elif macd_data['histogram'] <= 0:
+        print(f"❌ MACD histogram NOT positive ({macd_data['histogram']:.4f})")
+        all_pass = False
     
     if all_pass:
         print("✅ ALL CRITERIA PASSED - Should appear in results!")

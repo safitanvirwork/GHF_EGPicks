@@ -192,6 +192,63 @@ class PolygonClient:
             print(f"Warning: Could not fetch data for {ticker}: {str(e)}")
             return None
     
+    def get_macd(self, ticker, date):
+        """
+        Get MACD indicator for a ticker on a specific date.
+        
+        MACD Histogram = MACD Line - Signal Line
+        - Positive histogram (> 0) = Green bars = Bullish
+        - Negative histogram (< 0) = Red bars = Bearish
+        
+        Args:
+            ticker: Stock ticker symbol
+            date: Date in YYYY-MM-DD format
+        
+        Returns:
+            dict with 'macd', 'signal', 'histogram' or None if not available
+        """
+        # Convert date to timestamp (milliseconds)
+        from datetime import datetime
+        date_obj = datetime.strptime(date, '%Y-%m-%d')
+        timestamp = int(date_obj.timestamp() * 1000)
+        
+        endpoint = f"/v1/indicators/macd/{ticker}"
+        params = {
+            'timestamp': timestamp,
+            'timespan': 'day',
+            'adjusted': 'true',
+            'short_window': 12,
+            'long_window': 26,
+            'signal_window': 9,
+            'series_type': 'close',
+            'order': 'desc',
+            'limit': 1
+        }
+        
+        try:
+            data = self._make_request(endpoint, params)
+            
+            if data.get('status') == 'OK' and 'results' in data and 'values' in data['results']:
+                values = data['results']['values']
+                if len(values) > 0:
+                    value = values[0]
+                    macd = value.get('value')
+                    signal = value.get('signal')
+                    
+                    if macd is not None and signal is not None:
+                        histogram = macd - signal
+                        return {
+                            'macd': macd,
+                            'signal': signal,
+                            'histogram': histogram
+                        }
+            
+            return None
+        
+        except Exception:
+            # Silently return None if MACD data unavailable
+            return None
+    
     def get_ticker_details(self, ticker):
         """
         Get detailed information about a ticker including market cap.
